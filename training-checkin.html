@@ -5,13 +5,11 @@
 </style></head><body>
 <header><div class="wrap top"><div class="identity"><img src="assets/images/logos/aquacoug-logo.jpg" alt="AquaCoug logo"><div><strong>AQUACOUG SWIMMING</strong><small>CANNON SCHOOL · 2026–27</small></div></div><nav><a href="index.html">Home</a><a href="calendar.html">Calendar</a><a href="roster.html">Roster</a></nav></div></header>
 <main class="checkin-wrap"><a class="back-link" href="index.html">← Back to AquaCoug Portal</a>
-<section class="checkin-card"><p class="eyebrow">THANKSGIVING WEEK · NOVEMBER 23–24</p><h1>Training Check-In</h1><p class="intro">We know some of you will be away over Thanksgiving break, and that's fine! Please let us know which practices you'll attend and how you'll keep moving if you can't attend. We don't need to know where you're going.</p>
-<div class="info-bar"><strong>Optional team practices</strong>Monday, Nov. 23 & Tuesday, Nov. 24<br>7:00–8:00 AM · West Cabarrus YMCA</div>
+<section class="checkin-card"><p class="eyebrow">AQUACOUG SWIMMING · SCHOOL BREAKS</p><h1>Break Training Check-In</h1><p class="intro">If you're in town over break, you're expected to attend practice. If you're traveling, let us know how you plan to stay active and keep your heart rate up. Please tell us which practices you'll attend.</p>
+<div class="info-bar"><strong>Break practice schedule</strong><div id="practice-info">Loading practice dates…</div></div>
 <form id="checkin">
 <div class="field"><label for="swimmer">Your name *</label><input id="swimmer" type="text" autocomplete="name" maxlength="100" required placeholder="First and last name"></div>
-<div class="field"><fieldset><legend>Monday, November 23 *</legend><div class="choices"><label><input type="radio" name="monday" value="attending" required> I'll be at practice</label><label><input type="radio" name="monday" value="away"> I'll be on vacation</label><label><input type="radio" name="monday" value="not_attending"> I won't be attending</label><label><input type="radio" name="monday" value="unsure"> Not sure yet</label></div></fieldset></div>
-<div class="field"><fieldset><legend>Tuesday, November 24 *</legend><div class="choices"><label><input type="radio" name="tuesday" value="attending" required> I'll be at practice</label><label><input type="radio" name="tuesday" value="away"> I'll be on vacation</label><label><input type="radio" name="tuesday" value="not_attending"> I won't be attending</label><label><input type="radio" name="tuesday" value="unsure"> Not sure yet</label></div></fieldset></div>
-<div id="away-fields"><div class="info-bar"><strong>Training while away from practice</strong>If you are missing either morning, please complete this section. If you are attending both, you can skip it.</div><div class="field"><fieldset><legend>If you aren't attending one or both practices, how will you keep training? (Select all that apply)</legend><div class="choices">
+<div id="practice-fields"></div><div id="away-fields"><div class="info-bar"><strong>Training while away from practice</strong>If you are missing any practices, please complete this section.</div><div class="field"><fieldset><legend>If you aren't attending every practice, how will you keep training? (Select all that apply)</legend><div class="choices">
 <label><input type="checkbox" name="activity" value="Swimming"> Swimming on my own</label>
 <label><input type="checkbox" name="activity" value="Running"> Running</label>
 <label><input type="checkbox" name="activity" value="Strength training"> Weightlifting / strength training</label>
@@ -19,7 +17,7 @@
 <label><input type="checkbox" name="activity" value="Dryland"> Dryland / bodyweight exercises</label>
 <label><input type="checkbox" name="activity" value="Other"> Other</label></div></fieldset></div>
 <div class="field"><label for="plan">Tell us what you'll be doing to stay in shape while missing practice (required if missing practice)</label><textarea id="plan" maxlength="1500" placeholder="Running, swimming, lifting, dryland, or something else — tell us your plan."></textarea></div></div>
-<div class="actions"><button class="btn" type="submit" id="submit">Send Check-In</button><span class="status" id="status" role="status" aria-live="polite"></span></div>
+<div class="actions"><button class="btn" type="submit" id="submit" disabled>Send Check-In</button><span class="status" id="status" role="status" aria-live="polite"></span></div>
 <p class="tiny">Please submit once. If your plans change, let Coach Northrup or Coach Taylor know.</p></form>
 </section><p class="tiny" style="text-align:center;margin-top:28px">Coaching staff: <a href="training-checkin-coaches.html">view check-in responses</a></p></main>
 <footer><div class="wrap foot"><span>AQUACOUG SWIMMING · CANNON SCHOOL</span><strong>Go AquaCougs!</strong><span>AquaCoug Coaching Staff</span></div></footer>
@@ -27,10 +25,28 @@
 const url='https://zsduepkuqukltjmvqjyi.supabase.co/rest/v1/aquacoug_training_checkins';
 const key='sb_publishable_hC1Om-qG7Crbohs3ShliyQ_xWzxSP2y';
 const form=document.querySelector('#checkin'),away=document.querySelector('#away-fields'),plan=document.querySelector('#plan'),status=document.querySelector('#status'),submit=document.querySelector('#submit');
-function update(){const m=form.elements.monday.value,t=form.elements.tuesday.value;plan.required=!!((m&&m!=='attending')||(t&&t!=='attending'))}
+const options=[['attending',"I'll be at practice"],['away',"I'll be traveling"],['not_attending',"I won't be attending"],['unsure',"Not sure yet"]];
+let dates=[];
+const auth={'apikey':key,'Authorization':'Bearer '+key};
+const dateLabel=d=>new Date(d+'T12:00:00').toLocaleDateString('en-US',{weekday:'long',month:'long',day:'numeric'});
+const selected=()=>Object.fromEntries(dates.map(d=>[d,form.elements['practice_'+d]?.value||'']));
+function update(){const v=Object.values(selected());const missing=v.some(x=>x&&x!=='attending');plan.required=missing;away.classList.toggle('hide',!missing)}
+async function loadSchedule(){
+ try{
+ const r=await fetch(url.replace('aquacoug_training_checkins','aquacoug_break_schedule')+'?id=eq.1&select=practice_dates,practice_time',{headers:auth,cache:'no-store'});
+ if(!r.ok)throw Error('Schedule unavailable');const [schedule]=await r.json();dates=schedule.practice_dates;
+ if(!dates?.length)throw Error('No practice dates');
+ document.querySelector('#practice-info').textContent=dates.map(dateLabel).join(' • ')+' | '+schedule.practice_time+' · West Cabarrus YMCA';
+ const root=document.querySelector('#practice-fields');
+ dates.forEach(d=>{const field=document.createElement('div');field.className='field';const fs=document.createElement('fieldset');const legend=document.createElement('legend');legend.textContent=dateLabel(d)+' *';fs.append(legend);const choices=document.createElement('div');choices.className='choices';options.forEach(([value,label])=>{const l=document.createElement('label'),input=document.createElement('input');input.type='radio';input.name='practice_'+d;input.value=value;input.required=true;l.append(input,document.createTextNode(label));choices.append(l)});fs.append(choices);field.append(fs);root.append(field)});
+ update();submit.disabled=false;
+ }catch(err){document.querySelector('#practice-info').textContent='Unable to load the schedule. Please refresh or contact a coach.';submit.disabled=true}
+}
 form.addEventListener('change',update);
 form.addEventListener('submit',async e=>{e.preventDefault();status.textContent='Sending…';status.className='status';submit.disabled=true;
-const data={week_start:'2026-11-23',swimmer_name:document.querySelector('#swimmer').value.trim(),monday_status:form.elements.monday.value,tuesday_status:form.elements.tuesday.value,activities:[...form.querySelectorAll('[name=activity]:checked')].map(x=>x.value),training_plan:plan.value.trim()};
-if((data.monday_status!=='attending'||data.tuesday_status!=='attending')&&data.training_plan.length<8){status.textContent='Please add a little detail about your training plan.';status.classList.add('error');submit.disabled=false;return;}
-try{const r=await fetch(url,{method:'POST',headers:{'apikey':key,'Authorization':'Bearer '+key,'Content-Type':'application/json','Prefer':'return=minimal'},body:JSON.stringify(data)});if(!r.ok)throw Error('Save failed');form.reset();update();status.textContent='Thanks! Your check-in was saved.';status.classList.add('success')}catch(err){status.textContent='Could not save. Please try again or tell a coach.';status.classList.add('error')}finally{submit.disabled=false}});
+const attendance=selected(),values=Object.values(attendance),missing=values.some(v=>v!=='attending');
+const data={week_start:dates[0],swimmer_name:document.querySelector('#swimmer').value.trim(),monday_status:values[0],tuesday_status:values[1]||values[0],attendance,activities:missing?[...form.querySelectorAll('[name=activity]:checked')].map(x=>x.value):[],training_plan:missing?plan.value.trim():''};
+if(values.some(v=>!v)||(missing&&data.training_plan.length<8)){status.textContent='Please complete every practice and add a little detail about your training plan if missing practice.';status.classList.add('error');submit.disabled=false;return;}
+try{const r=await fetch(url,{method:'POST',headers:{...auth,'Content-Type':'application/json','Prefer':'return=minimal'},body:JSON.stringify(data)});if(!r.ok)throw Error('Save failed');form.reset();update();status.textContent='Thanks! Your check-in was saved.';status.classList.add('success')}catch(err){status.textContent='Could not save. Please refresh the page and try again, or tell a coach.';status.classList.add('error')}finally{submit.disabled=false}});
+loadSchedule();
 </script></body></html>
